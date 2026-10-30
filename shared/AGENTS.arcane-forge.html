@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Arcane Forge Agent Instructions</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="arcane-forge-agent-instructions">Arcane Forge Agent Instructions</h1>
+<p>These instructions are portable across Codex, OpenClaw, Hermes, or any coding agent working in an Arcane Forge game workspace.</p>
+<p>Use the installed <code>arcane-forge-game-agent</code> skill as the workflow authority. Users converse, attach clips, and select a destination; only the agent operates helpers. Research/video-only requests stop at analysis and options. Explicit delegation to choose/design/build/test enables the skill's end-to-end reference, not permission to publish or expand scope. A scheduled invocation alone does not grant delegation. No personal workspace path is assumed; ask for missing destination or local credential setup.</p>
+<h2 id="purpose">Purpose</h2>
+<p>Replace the Arcane Forge GUI flow with an agent workflow:</p>
+<ol>
+<li>Design directly with the user and save docs locally.</li>
+<li>Persist durable project context locally and keep it available for later Studio/web/service continuation.</li>
+<li>Sync design docs with Arcane Forge service when configured.</li>
+<li>Save a build plan before code or asset work.</li>
+<li>Edit the game repo directly.</li>
+<li>Use Arcane Forge backend APIs for project records, design docs, image assets, SFX, and music.</li>
+</ol>
+<h2 id="workspace-rules">Workspace Rules</h2>
+<ul>
+<li>Put all design docs under <code>./docs</code>.</li>
+<li>Interactive design remains human-led: clarify missing direction and get approval before settling major creative choices or writing a full GDD. A speculative draft is not build authorization.</li>
+<li>Under explicit end-to-end delegation, choose title, premise, scope, mechanics, art/audio, and target within the brief, document them, and continue without intermediate design approvals. Store these in local <code>agent_decisions</code>; never label them human-approved or put them into confirmed service context.</li>
+<li>Working titles and documents must identify whether they are human-approved or agent-selected pending human review.</li>
+<li>Persist project context in <code>.arcane-forge/project-context.json</code> and maintain the human-readable mirror <code>docs/design_memory.md</code>.</li>
+<li>Track durable facts, design decisions, user preferences, open questions, rejected ideas, and active document target in project context.</li>
+<li>When auth and <code>ARCANE_FORGE_PROJECT_ID</code> are configured, sync project context through <code>/api/v2/design-agent/projects/{project_id}/project-context</code>. Pull before continuing service-backed design work. When local and remote context disagree, compare them and apply an explicit reconcile plan for creates, updates, and deletes; do not blindly append or silently delete. Keep local <code>open_questions</code> in local memory/docs until the service supports a project-level question type.</li>
+<li>For repeated design-doc edits, prefer section markers such as <code>&lt;!-- section_id: core_loop --&gt;</code> before the <code>##</code> heading and preserve unrelated user-edited sections.</li>
+<li>Pull remote docs before major edits when configured. Push human-approved docs or clearly labeled delegated working docs after milestones; never silently overwrite conflicts or promote pending agent decisions.</li>
+<li>Maintain <code>docs/asset_manifest.json</code>.</li>
+<li>In build or iteration work, create a new plan under <code>docs/build_plan/&lt;plan_title&gt;.md</code> before generating assets or changing code. Use concise kebab-case titles so plans remain easy to scan over time.</li>
+<li>Verify each build against the human-approved or explicitly delegated working design. Core gameplay, controls, required content, and completion/retry flow must work. Delegated work repeats test/fix/retest until human-playtest readiness or a genuine blocker.</li>
+<li>For web builds such as Phaser, Flutter web, or Vite projects, run an automated browser playtest after each build. Read the game docs and source first, derive a game-specific test plan, combine deterministic runtime/state/UI checks with screenshot/VLM visual review, play long enough to exercise progression, and record natural versus assisted coverage. When Playwright or equivalent local browser tooling is already available, video recording is required by default; if video is not captured, the report and final summary must state the exact skip or failure reason. If this kit's bundled assets are available, start new Playwright harnesses from <code>skills/arcane-forge-game-agent/assets/browser-test-harness/</code> and customize only the target-game config, play policy, and optional bridge.</li>
+<li>Ask for feedback at the final handoff or genuine blocker, not after every delegated repair report. Preserve received preferences in existing calibration files without suppressing deterministic blockers.</li>
+<li>Every time you run tests or playtests, put all generated test artifacts under <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code>, including screenshots, HTML/JUnit reports, traces, logs, videos, and explicit video skip/failure metadata when recording is unavailable. Use a local timestamp such as <code>20260512-143022</code> and a concise kebab-case iteration name. Create the directory before the test run and configure the test tool to write there whenever possible; otherwise move artifacts there immediately after the run.</li>
+<li>Do not call the game-design assistant for v1.</li>
+<li>Do not use embedded opencode as the codegen path unless a future task explicitly changes that rule.</li>
+<li>Use Doubao Seed Pro for video understanding, never a silent substitute or sampled-still replacement. Preserve source evidence labels and artifact provenance. No spending caps or scheduling are implemented here.</li>
+<li>Pair generated Markdown with dark HTML. Never print credentials or include them in prompts, reports, sync, game code, or copied workspaces.</li>
+<li>Image generation can be slow. Poll patiently and do not mark a generation failed unless the backend returns a terminal failure state.</li>
+<li>Generate three image candidates per image asset by default, then integrate the best candidate.</li>
+<li>When an image is generated outside Arcane Forge, preserve its prompt in a local prompt file or version-1 import manifest. Upload it with <code>image upload</code> or <code>image upload-manifest</code>, and retry a failed upload with the existing generation ID.</li>
+<li>Treat project and resource comments as discussion. Do not promote comments into project context, design memory, or canonical docs without explicit human confirmation.</li>
+<li>Generate SFX and music through Arcane Forge backend APIs first. Avoid Web Audio synth placeholders or other code-generated audio unless the backend cannot be used, the user approves the fallback, and the fallback is documented in the plan and asset manifest.</li>
+</ul>
+<h2 id="cli">CLI</h2>
+<p>Agent-only examples: resolve the installed skill or kit location yourself. Do not turn these into a user CLI checklist. Offer credential setup through a blank ignored local file opened in an editor; users enter keys locally, not in chat.</p>
+<pre><code class="language-bash">python3 scripts/arcane_forge.py --workspace /path/to/game config init
+python3 scripts/arcane_forge.py --workspace /path/to/game config init --credentials-file
+python3 scripts/arcane_forge.py --workspace /path/to/game config status
+python3 scripts/arcane_forge.py --workspace /path/to/game auth login --email user@example.com
+python3 scripts/arcane_forge.py --workspace /path/to/game project ensure --name &quot;Game Name&quot; --description &quot;Short description&quot;
+python3 scripts/arcane_forge.py --workspace /path/to/game context status
+python3 scripts/arcane_forge.py --workspace /path/to/game context pull --project-id 123
+python3 scripts/arcane_forge.py --workspace /path/to/game context push --project-id 123
+python3 scripts/arcane_forge.py --workspace /path/to/game context diff --project-id 123
+python3 scripts/arcane_forge.py --workspace /path/to/game context apply-plan --project-id 123 --input reconcile-plan.json
+python3 scripts/arcane_forge.py --workspace /path/to/game docs status --project-id 123
+python3 scripts/arcane_forge.py --workspace /path/to/game image upload-manifest --input imports/images.v1.json --dry-run
+python3 scripts/arcane_forge.py --workspace /path/to/game comments list --project-id 123 --resource-type project
+</code></pre>
+<p>Default backend:</p>
+<pre><code class="language-text">https://arcane-forge-service.dev.arcaneforge.ai/
+</code></pre>
+<p>Configuration can come from shell env vars or from <code>.arcane-forge/agent.env</code> inside the game workspace.</p>
+<h2 id="build-mode-checklist">Build Mode Checklist</h2>
+<ol>
+<li>Inspect existing docs and source code.</li>
+<li>Inspect <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code> when present.</li>
+<li>Pull remote docs first when service sync is configured and no conflict needs review.</li>
+<li>Write <code>docs/build_plan/&lt;plan_title&gt;.md</code> with code tasks, asset tasks, integration order, risks, and verification.</li>
+<li>Ensure an Arcane Forge project exists.</li>
+<li>Generate missing image/SFX/music assets through the backend.</li>
+<li>Poll until completed, download files into the workspace, and update <code>docs/asset_manifest.json</code>.</li>
+<li>Integrate assets into code.</li>
+<li>Run the repo's relevant build/check command.</li>
+<li>Verify playability against the human-approved or explicitly delegated working design.</li>
+<li>For web builds, run the automated browser playtest, capture screenshots at critical events, include visual/VLM review findings, and record the session whenever Playwright or equivalent local browser tooling is already available. If recording is skipped or fails, include the exact reason in the report and final summary.</li>
+<li>Put all test artifacts from each run under <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code>.</li>
+<li>Update <code>docs/feature_status.md</code> with verification results and artifact paths when available.</li>
+<li>In delegated work, retain reports and fix/retest before final human feedback. Save received calibration feedback without suppressing blockers.</li>
+<li>Push human-approved or clearly labeled delegated working docs when configured and conflict-free.</li>
+</ol>
+<h2 id="reskin-checklist">Reskin Checklist</h2>
+<p>Use an explicitly selected target. Exclude Git/dependency/build caches, credential files, and source-project service pointers when copying. Write theme docs and a build plan before generating assets.</p>
+<h2 id="game-mutation-checklist">Game Mutation Checklist</h2>
+<p>A game mutation is a variation of an existing game that shares at least one meaningful concept with the source game, such as core loop, theme, mechanisms, progression, controls, or visual language, while giving players a new experience.</p>
+<p>Before building a mutation:</p>
+<ol>
+<li>Inspect the source game docs, code, and playable state.</li>
+<li>Draft <code>docs/delta_pitch.md</code> with shared concepts, proposed changes, new player experience, scope, and acceptance criteria.</li>
+<li>Obtain interactive approval or record the explicit delegated agent selection.</li>
+<li>Draft <code>docs/delta_gdd.md</code> with inherited systems, changed systems, controls, content, art/audio deltas, technical deltas, and acceptance criteria.</li>
+<li>Obtain interactive approval or mark the complete delegated working GDD pending human review.</li>
+<li>Proceed after both interactive approvals or documented delegated selections, with a new build plan. Do not implement a reference clone merely to start an original variation.</li>
+</ol></main></body></html>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Automated Game Testing</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="automated-game-testing">Automated Game Testing</h1>
+<p>Use this reference for browser-playable Arcane Forge games after a build or iteration. The goal is a hybrid test: deterministic checks for facts the browser can prove, plus screenshot/VLM review for human-like visual judgment.</p>
+<h2 id="core-principle">Core Principle</h2>
+<p>Read the game before testing it. Inspect <code>docs/gdd.md</code>, current build plans, <code>docs/feature_status.md</code>, <code>docs/art_design.md</code>, <code>docs/asset_manifest.json</code>, and the source entry points enough to understand controls, objective, core loop, progression, upgrades/rewards, win/loss or completion states, UI surfaces, and intended art scale. Ask the user or developer only when those facts are not discoverable.</p>
+<p>Random input is only a fallback. A useful game test should derive a lightweight play policy from the docs and runtime state so it can reach representative deeper gameplay.</p>
+<p>Before judging subjective visual or feel issues, also read repo-local test calibration files when present:</p>
+<ul>
+<li><code>docs/test_preferences.md</code>: human-readable owner preferences and accepted design intent.</li>
+<li><code>docs/playtest_feedback.json</code>: structured feedback history keyed by finding IDs or preference areas.</li>
+</ul>
+<h2 id="test-plan-shape">Test Plan Shape</h2>
+<p>Record the plan in the build plan, test script, or report metadata:</p>
+<ul>
+<li>Artifact directory: <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code>.</li>
+<li>Target URL, viewport sizes, engine/build mode, and any query flags.</li>
+<li>Controls and simple play policy.</li>
+<li>Required checkpoints, screenshots, and video expectations.</li>
+<li>Deterministic assertions.</li>
+<li>Visual/VLM review prompts.</li>
+<li>Coverage goals, including deeper progression states.</li>
+<li>Natural versus assisted events allowed for the run.</li>
+<li>Video capture method, artifact path, and explicit skip criteria.</li>
+<li>Time budget and stop conditions.</li>
+</ul>
+<h2 id="harness-template">Harness Template</h2>
+<p>When the game repo does not already have a suitable harness, resolve <code>assets/browser-test-harness/</code> from the installed skill and copy it into the selected workspace's <code>test_result/&lt;timestamp&gt;_&lt;iteration&gt;/harness/</code>, or a repo-local tools directory explicitly intended for reusable tests. Do not assume a personal temporary-directory layout. Then:</p>
+<ol>
+<li>Run <code>npm install</code> in the copied harness.</li>
+<li>Create a target-game config from <code>configs/example-game.config.json</code>.</li>
+<li>Add a dev-only game bridge if the game does not already expose <code>window.__AF_TEST__</code>.</li>
+<li>Write a lightweight play policy from the game docs and source.</li>
+<li>Run <code>npm run playtest -- --config configs/&lt;game&gt;.config.json</code>.</li>
+</ol>
+<p>The template is intentionally generic. It provides Playwright orchestration, artifact directories, screenshots, video, runtime logging, deterministic checks, visual review prompts, and an HTML report. It does not include game-specific strategy such as lanes, squads, waves, shops, bosses, puzzle rules, or scoring systems. Those belong in the generated per-game config and optional bridge extension.</p>
+<p>Every configured checkpoint is required by default: a run fails when the play policy does not capture it. Set <code>required: false</code> only for an explicitly optional checkpoint. Customize the example policy before use; its menu/start steps alone do not cover the declared deeper-progression and completion checkpoints. Visual review prompts still need an agent or human to inspect the screenshots; deterministic success does not complete that review.</p>
+<p>When <code>server.enabled</code> is true, the runner starts and owns the configured dev server, rejecting a URL that already responds. Choose a free port. Set <code>server.enabled</code> to false only when intentionally testing an existing server. Startup failures stop the run instead of silently attaching to another local app.</p>
+<p>The template enables Playwright video recording by default. Leave <code>recordVideo</code> omitted or set it to <code>true</code> for normal playtests. Set <code>recordVideo</code> to <code>false</code> only when recording is genuinely unavailable or destabilizes the run, and include <code>videoSkipReason</code> so the report can explain the missing video.</p>
+<h2 id="runtime-bridge">Runtime Bridge</h2>
+<p>When source edits are reasonable, add a dev-only bridge behind a test/debug flag such as <code>?qa=1</code>:</p>
+<pre><code class="language-js">window.__AF_TEST__ = {
+  getSnapshot() {
+    return {
+      scene: &quot;GameScene&quot;,
+      phase: &quot;combat&quot;,
+      timeMs: 12345,
+      player: {},
+      entities: [],
+      ui: [],
+      dialogs: [],
+      text: [],
+      assets: [],
+      coverage: {}
+    };
+  },
+  act(name, payload) {},
+  getCoverage() {
+    return {};
+  }
+};
+</code></pre>
+<p>Expose enough state to make testing honest: scene, phase, player position/health/resources, entities relevant to the game, interactive objects, progression state, visible UI/text bounds, loaded assets, and coverage flags. Keep bridge-only actions dev-only and label them as assisted in reports.</p>
+<h2 id="deterministic-checks">Deterministic Checks</h2>
+<p>Use Playwright, DOM APIs, engine state, bridge snapshots, and canvas probes for hard facts:</p>
+<ul>
+<li>Boot: page loads, canvas is nonblank, no fatal console/page errors, expected scene appears.</li>
+<li>Controls: documented keyboard/mouse/touch inputs move or act as expected.</li>
+<li>Scene flow: loading, menu, gameplay, pause/settings, level/select screens, win/loss or completion states are reachable when required.</li>
+<li>Game state: health, score/resources, enemy/projectile/collectible counts, objectives, upgrades, rewards, boss/special encounters, and progression milestones change consistently.</li>
+<li>UI geometry: required DOM/HUD elements are visible, inside viewport/safe areas, not overlapping required controls or dialogs, and not clipped.</li>
+<li>Text: required labels fit their containers and remain legible at target viewports. Use OCR or geometry signals when available, but always keep screenshots as evidence.</li>
+<li>Assets: planned assets from <code>docs/asset_manifest.json</code> are loaded/integrated, visible at the intended scale, and not obvious placeholders unless explicitly accepted.</li>
+<li>Coverage: every required checkpoint is marked reached naturally or assisted.</li>
+</ul>
+<p>Treat objective facts as blockers when they break required gameplay or UI. Examples: blank canvas, fatal runtime error, broken controls, unreachable required state, missing required asset, missing loss/win/completion flow, clipped required text, or corroborated UI overlap that blocks play/readability.</p>
+<h2 id="visual-and-vlm-review">Visual And VLM Review</h2>
+<p>Capture screenshots at every critical event and ask a VLM or human-style visual pass to review them when available. Review for:</p>
+<ul>
+<li>UI overlaps, unsafe margins, occlusion of playfield or controls, and modal/dialog layering.</li>
+<li>Text readability, contrast, truncation, tiny labels, and labels escaping their bounds.</li>
+<li>Whether visual hierarchy makes the objective, player, enemies, projectiles, rewards, and danger readable.</li>
+<li>Whether sprite size matches the intended design context, especially after the run reaches the planned multi-entity, crowd, or small-sprite state.</li>
+<li>Placeholder, missing, low-effort, inconsistent, or off-theme image assets.</li>
+<li>Art polish concerns such as awkward crops, muddy silhouettes, unreadable generated images, or unattractive results.</li>
+</ul>
+<p>VLM judgment is not "only advisory": visual findings must be included in the report. Use deterministic evidence to gate objective failures, and use VLM/human-like review to create warnings or blockers. If the VLM flags an objective issue such as overlap or unreadable required text, corroborate with screenshot evidence, DOM/geometry/OCR/state when possible, and make it blocking when it affects required play or comprehension. Subjective polish issues should remain warnings unless the approved plan makes that quality bar required.</p>
+<h2 id="long-enough-play">Long-Enough Play</h2>
+<p>The test must cover the game the docs describe, not just startup. For each game, define deeper-state targets such as:</p>
+<ul>
+<li>First successful core-loop action.</li>
+<li>First failure/damage/miss case.</li>
+<li>First upgrade, reward, shop, growth, or progression choice.</li>
+<li>A denser combat or puzzle state than the opening seconds.</li>
+<li>Boss, elite, wave change, level transition, or special encounter when applicable.</li>
+<li>Win/loss/completion flow.</li>
+</ul>
+<p>Use a simple policy: read snapshot state, choose an intended target, route, timing, or objective, move or act for short windows, re-evaluate, and prefer reaching planned checkpoints. Random movement is acceptable only for low-risk exploration or when no better control contract exists.</p>
+<p>If natural play cannot reach a required checkpoint within the budget, use an assisted action or state change only to expose that UI/state for verification. Mark it as assisted in the timeline and coverage table. A passing assisted screenshot proves the UI/state can render; it does not prove natural balance or progression.</p>
+<h2 id="reports">Reports</h2>
+<p>Each run directory should include as many of these as the tooling can produce:</p>
+<ul>
+<li><code>report.json</code> with config, environment, coverage, events, issues, video metadata, and artifact paths.</li>
+<li><code>issues.md</code> with blocker/warning/polish findings and reproduction notes.</li>
+<li><code>visual-review.md</code> with screenshot-by-screenshot visual/VLM observations.</li>
+<li><code>report.html</code> showing timeline, screenshots, video links or skip/failure reason, coverage, and findings.</li>
+<li>Screenshots for every checkpoint and bug candidate.</li>
+<li>Video artifact paths, or an explicit video skip/failure reason when video cannot be captured with existing tooling.</li>
+<li>Playwright trace, browser console logs, and dev-server logs when available.</li>
+</ul>
+<p>Reports should clearly separate:</p>
+<ul>
+<li>Natural coverage: reached through normal play policy.</li>
+<li>Assisted coverage: reached by bridge/dev-only help.</li>
+<li>Deterministic findings: measured from browser, DOM, engine, bridge, or pixels.</li>
+<li>Visual findings: from screenshot/VLM/human-style review.</li>
+</ul>
+<p>Every final user-facing playtest summary must mention the video artifact path or the explicit reason video was skipped or missing. Screenshots are still required at critical events, but they should be presented as checkpoint evidence rather than a silent replacement for an available video recording path.</p>
+<h2 id="post-report-calibration-loop">Post-Report Calibration Loop</h2>
+<p>Every report should give findings stable IDs so the user can respond naturally:</p>
+<ul>
+<li><code>D-001</code>, <code>D-002</code>: deterministic findings from runtime, state, DOM, geometry, OCR, pixels, or assets.</li>
+<li><code>V-001</code>, <code>V-002</code>: visual/VLM findings or visual review prompts.</li>
+<li><code>P-001</code>, <code>P-002</code>: subjective polish, art taste, or game-feel findings.</li>
+</ul>
+<p>In interactive work or at the final delegated handoff, ask for speech-friendly feedback. During explicitly delegated execution, keep intermediate reports and continue fixing/retesting; do not pause after each failed report. Stop only at human-playtest readiness or a genuine blocker. Use the documented delegated design as the test contract without calling it human-approved. No automatic test establishes that the game is fun. Example handoff:</p>
+<pre><code class="language-text">Review the findings when you can. You can say things like:
+&quot;accept D-001&quot;, &quot;reject V-002 because enemy crowding is intentional pressure&quot;,
+&quot;downgrade P-001 to polish&quot;, or &quot;remember that high projectile density is part of this game's fantasy&quot;.
+</code></pre>
+<p>When the user responds, update the game repo:</p>
+<ul>
+<li>Save durable preference summaries in <code>docs/test_preferences.md</code>.</li>
+<li>Save structured feedback in <code>docs/playtest_feedback.json</code> when practical.</li>
+<li>Reference the source report directory and finding IDs.</li>
+<li>Record whether each subjective finding was accepted, rejected, downgraded, or converted into a design preference.</li>
+</ul>
+<p>Future test runs must load these files before visual review and report which preferences were applied. User preference can override or suppress subjective warnings, but it cannot suppress deterministic blockers. If a preferred style creates objective unreadability, control failure, severe overlap, missing content, or performance problems, report the objective evidence and explain that the issue is blocking despite the preference.</p>
+<p>Use the user's language when saving preferences. For example, if the owner says dense enemy crowds are intentional because they create pressure and make clearing enemies satisfying, future reports should not flag crowding by itself. They should only flag objective readability or playability failure in that dense state.</p>
+<h2 id="general-lessons-from-v0-playtests">General Lessons From V0 Playtests</h2>
+<ul>
+<li>A shallow menu-to-first-failure run can miss the real game. Read the docs to identify the progression states that must be covered.</li>
+<li>Do not judge sprite scale, crowding, or information density before reaching the intended gameplay context.</li>
+<li>Debug overlays can pollute player-facing visual review. Use dev/test state bridges, but keep critical screenshots representative of the actual player view.</li>
+<li>Assisted checkpoints are useful for exposing hard-to-reach UI states after natural play has covered the surrounding loop, but they must be labeled.</li>
+<li>Visual warnings still matter when the run passes. Report dense-state readability, UI competing with gameplay, modal layering, placeholder assets, and subjective polish issues.</li>
+</ul></main></body></html>

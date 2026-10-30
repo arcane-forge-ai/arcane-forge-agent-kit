@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Arcane Forge Workflows</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="arcane-forge-workflows">Arcane Forge Workflows</h1>
+<h2 id="entry-points-and-execution-authority">Entry Points And Execution Authority</h2>
+<p>Use <code>research-and-video.md</code> for research or a supplied clip. Research returns sources and directions; video analysis returns a reverse GDD and original variation options. An original idea can start Design directly. Do not force candidate counts, scoring, or a reference-clone implementation.</p>
+<p>Interactive work follows the human approval gates below. Only an explicit user delegation to choose and complete the loop enables <code>end-to-end.md</code>: make in-brief creative choices, record <code>agent_decisions</code>, and continue to human-playtest readiness without intermediate design approvals. Do not interpret a scheduled invocation or an attached video as delegation. Users do not operate the CLI; the agent translates conversation into internal helper calls.</p>
+<h2 id="design-mode">Design Mode</h2>
+<p>Use when starting a new game or filling missing design docs.</p>
+<ol>
+<li>Inspect any existing <code>docs/</code> files and source code.</li>
+<li>Check <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code> when present.</li>
+<li>Pull remote docs first when Arcane Forge auth/project config is available and the user is continuing existing service-backed work.</li>
+<li>If interactive design is new or underspecified, run an alignment conversation before canonical docs. In explicitly delegated work, choose a coherent direction after setup instead of pausing for creative approval.</li>
+<li>Interactive choices require user approval. Delegated naming, fantasy, mode/platform, scope, mechanics, art, and build target may be agent-selected within the brief, but remain pending human review.</li>
+<li>Facilitate the user with clarify, brainstorm, refine, and document modes. Give concrete ideas before asking many questions when the user asks for inspiration.</li>
+<li>Interactively clarify loop, controls, art/audio, platform, and success criteria. Under delegation, select and document missing creative details; still ask for missing destination, credentials, permissions, or out-of-scope decisions.</li>
+<li>Save confirmed decisions under <code>docs/</code> using the docs contract, and update project context with durable facts, decisions, preferences, open questions, rejected ideas, and active document target.</li>
+<li>Push human-approved docs or labeled delegated working docs after meaningful milestones. Do not push <code>agent_decisions</code> as confirmed project context.</li>
+<li>Add planned image, SFX, and music needs to <code>docs/asset_manifest.json</code> only after the design direction is stable enough for asset planning.</li>
+<li>Do not call the Arcane Forge game-design assistant.</li>
+</ol>
+<p>Before writing a full <code>docs/gdd.md</code>, make sure these items are user-provided, approved, or explicitly selected under delegation (a requested speculative draft instead labels them unconfirmed):</p>
+<ul>
+<li>Working title or title policy.</li>
+<li>Core premise.</li>
+<li>Primary mode/platform.</li>
+<li>Core loop or signature mechanic.</li>
+<li>Scope and tone.</li>
+</ul>
+<p>If these are missing, create a conversation response or a short design brief/questions list, not a polished full GDD.</p>
+<h2 id="project-context-and-doc-sync">Project Context And Doc Sync</h2>
+<p>Use when the user wants continuity with Arcane Forge Studio, web, service docs, or previous design-agent work.</p>
+<ol>
+<li>Initialize local config when needed with <code>python3 scripts/arcane_forge.py --workspace &lt;game&gt; config init</code>.</li>
+<li>Check local context with <code>python3 scripts/arcane_forge.py --workspace &lt;game&gt; context status</code>.</li>
+<li>Update context local-first. Use <code>.arcane-forge/project-context.json</code> as the machine store and <code>docs/design_memory.md</code> as the human mirror.</li>
+<li>Check remote project context when configured with <code>python3 scripts/arcane_forge.py --workspace &lt;game&gt; context status --project-id &lt;id&gt; --remote</code>.</li>
+<li>Pull remote project context before major design continuation with <code>context pull</code>. Merge it local-first into <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code>.</li>
+<li>Push only approved/confirmed local context with <code>context push</code>. It skips duplicates and reports local-only <code>open_questions</code> and <code>agent_decisions</code>; delegated working choices are never automatically confirmed remotely.</li>
+<li>When local and remote context disagree, run <code>context diff --project-id &lt;id&gt;</code>, inspect local docs/context and remote entries, then write a reconcile plan with <code>create</code>, <code>update</code>, <code>delete</code>, and <code>keep</code> decisions.</li>
+<li>Apply a reviewed reconcile plan with <code>context apply-plan --project-id &lt;id&gt; --input reconcile-plan.json</code>. If the plan deletes remote entries, require explicit approval and pass <code>--allow-delete</code>.</li>
+<li>Treat current Codex session context as Codex-managed. Keep durable open questions in <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code>; do not try to mirror normal Codex session state into Studio session-context APIs.</li>
+<li>Only when explicitly continuing or importing an old Studio session, read session context with <code>context session-get --session-id &lt;session_id&gt;</code> or pull it into local memory with <code>context session-pull</code>.</li>
+<li>Extract Studio/service session knowledge when explicitly needed with <code>context extract-session --session-id &lt;session_id&gt;</code>, then inspect pending knowledge in the app or service flow before treating it as confirmed project context.</li>
+<li>Check remote doc state with <code>python3 scripts/arcane_forge.py --workspace &lt;game&gt; docs status --project-id &lt;id&gt;</code>.</li>
+<li>Pull before major document edits with <code>docs pull</code> unless local conflict status needs user review first.</li>
+<li>Push human-approved docs or labeled delegated working docs with <code>docs push</code>. Keep authorship and human-review status visible.</li>
+<li>If status reports <code>needs_review</code>, inspect local and remote versions and ask the user which source should win or whether to merge manually. Never overwrite conflicts silently.</li>
+</ol>
+<p>Context reconcile plan shape:</p>
+<pre><code class="language-json">{
+  &quot;operations&quot;: [
+    {&quot;op&quot;: &quot;create&quot;, &quot;type&quot;: &quot;decision&quot;, &quot;content&quot;: &quot;Use local two-player first.&quot;},
+    {&quot;op&quot;: &quot;update&quot;, &quot;entry_id&quot;: &quot;mem_123&quot;, &quot;content&quot;: &quot;Keep chess rules legible.&quot;},
+    {&quot;op&quot;: &quot;delete&quot;, &quot;entry_id&quot;: &quot;mem_456&quot;}
+  ],
+  &quot;local_context&quot;: {
+    &quot;open_questions&quot;: [
+      {&quot;question&quot;: &quot;Should bribe gold transfer to the opponent?&quot;, &quot;priority&quot;: &quot;medium&quot;}
+    ]
+  }
+}
+</code></pre>
+<h2 id="build-mode">Build Mode</h2>
+<p>Use when turning docs into a playable game or finishing an existing game.</p>
+<ol>
+<li>Inspect docs and implementation state.</li>
+<li>Write <code>docs/build_plan/&lt;plan_title&gt;.md</code> before code or asset generation.</li>
+<li>Ensure an Arcane Forge project exists or load <code>ARCANE_FORGE_PROJECT_ID</code>.</li>
+<li>Generate missing assets with backend APIs.</li>
+<li>Poll generations, download completed files, and record local paths in the manifest.</li>
+<li>Integrate assets and code directly in the game repo.</li>
+<li>Run the repo's build/check command.</li>
+<li>Verify against the human-approved design or documented delegated working design, not merely a successful compile.</li>
+<li>For web builds, follow <code>references/automated-game-testing.md</code>: derive a game-specific Playwright/VLM playtest from the docs and source, run deterministic runtime/state/UI checks, capture screenshots at critical events, play long enough to exercise progression, and record the session when Playwright or equivalent local browser tooling is already available. If recording is skipped or fails, record the exact reason in the report and final summary.</li>
+<li>Put all test artifacts from each run under <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code>, including screenshots, reports, traces, logs, and videos.</li>
+<li>At handoff, ask for feedback on stable finding IDs. In delegated work, save intermediate reports and keep repairing/retesting until ready or genuinely blocked; do not wait after every report. Preserve any received feedback in the repo-local calibration files.</li>
+<li>Update <code>docs/feature_status.md</code> and <code>docs/asset_manifest.json</code> with verification results and artifact paths when available.</li>
+</ol>
+<p>Each <code>docs/build_plan/&lt;plan_title&gt;.md</code> file must include:</p>
+<ul>
+<li>Goal and acceptance criteria.</li>
+<li>Code tasks.</li>
+<li>Asset tasks with prompt/source docs.</li>
+<li>Integration order.</li>
+<li>Risks and fallback choices.</li>
+<li>Verification commands, manual checks, expected automated browser playtest coverage for web builds, visual/VLM review checkpoints, planned video capture method and skip criteria, and the playable-complete criteria from the GDD or current plan.</li>
+<li>The planned test artifact directory name under <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code>.</li>
+<li>Expected post-report feedback prompt and whether existing <code>docs/test_preferences.md</code> or <code>docs/playtest_feedback.json</code> should calibrate subjective judgments.</li>
+</ul>
+<h2 id="iterate-or-add-mechanism">Iterate Or Add Mechanism</h2>
+<ol>
+<li>Read docs and code around the target mechanic.</li>
+<li>Update the relevant design doc.</li>
+<li>Write a new <code>docs/build_plan/&lt;plan_title&gt;.md</code> entry for the iteration.</li>
+<li>Implement the code directly.</li>
+<li>Generate only assets needed by the change.</li>
+<li>Update feature status and manifest.</li>
+</ol>
+<h2 id="game-mutation">Game Mutation</h2>
+<p>A game mutation is a variation of an existing game. It must share at least one meaningful concept with the source game, such as core game loop, theme, mechanisms, progression, controls, or visual language, while giving players a new experience. A mutation may be a reskin, retheme, new mechanism set, new visual treatment, altered progression, or a changed game loop.</p>
+<p>Use this workflow before any mutation build:</p>
+<ol>
+<li>Inspect the source game's docs, code, and current playable state.</li>
+<li>Draft <code>docs/delta_pitch.md</code> describing what stays recognizable, what changes, the intended new player experience, target scope, and acceptance criteria.</li>
+<li>Interactively obtain pitch approval; under explicit end-to-end delegation, record the agent's selection and rationale instead.</li>
+<li>Draft <code>docs/delta_gdd.md</code> from that pitch, including inherited/changed systems, controls, content, art/audio deltas, progression, and acceptance criteria.</li>
+<li>Interactively obtain Delta-GDD approval; under delegation, mark the complete working design pending human review.</li>
+<li>After both interactive approvals or both documented delegated selections, proceed through Build with a new build plan.</li>
+</ol>
+<p>Never skip the mutation documents. Interactive work waits for both approvals; explicit delegation removes the pauses, not the documentation or final human playtest gate. Analyze reference games without first implementing an exact clone.</p>
+<h2 id="delta-gdd-mutation-drafting">Delta-GDD Mutation Drafting</h2>
+<p>Use this output shape when the user asks for a mutation design, mutation brief, or stronger variant proposal.</p>
+<ol>
+<li>Inspect the source game docs, code map, feedback summaries, and current playable state.</li>
+<li>Identify which mutation brief(s) or improvement goals the proposal covers.</li>
+<li>Draft <code>docs/delta_pitch.md</code> first. Include shared concepts, proposed changes, intended new player experience, target scope, acceptance criteria, and approval status.</li>
+<li>After interactive pitch approval or documented delegated selection, draft <code>docs/delta_gdd.md</code> with:
+   - New features.
+   - Modified features with before-to-after notes.
+   - Removed or deprecated features.
+   - Balance table diff when values change.
+   - Art asset requests.
+   - SFX and music requests.
+   - Up to five open questions requiring human designer judgment.</li>
+<li>Store human-approved choices in <code>design_decisions</code>; agent choices belong in <code>agent_decisions</code>. Agent-rejected alternatives belong in the run/design rationale, not user <code>rejected_ideas</code>.</li>
+<li>Enter Build after both interactive approvals or complete delegated working docs.</li>
+</ol>
+<h2 id="gap-resolution">Gap Resolution</h2>
+<p>Use when the user asks how to solve a design gap, improve an existing game, or make an informed design decision.</p>
+<ol>
+<li>Inspect docs, code, feature status, project context, and any available knowledge-base evidence.</li>
+<li>State the gap, its severity, and why it matters to player experience.</li>
+<li>Present 2-3 viable approaches. For each, include overview, pros, cons, implementation complexity, estimated impact, and risk.</li>
+<li>Recommend one approach with clear rationale grounded in constraints and current implementation.</li>
+<li>Define immediate next steps, validation checks, metrics or playtest signals, and up to three open questions.</li>
+<li>Persist accepted decisions in the relevant design doc and <code>.arcane-forge/project-context.json</code>.</li>
+</ol>
+<h2 id="reskin-or-retheme">Reskin Or Retheme</h2>
+<ol>
+<li>Create a new target directory from the source game.</li>
+<li>Exclude <code>.git</code>, dependencies/build caches, <code>.env</code> files, <code>.arcane-forge/agent.env</code>, <code>.arcane-forge/auth.json</code>, and source-project service pointers. Never copy credentials or accidentally sync the new game into the source project.</li>
+<li>Write theme docs under <code>docs/</code>.</li>
+<li>Write <code>docs/build_plan/&lt;plan_title&gt;.md</code>.</li>
+<li>Regenerate only theme-dependent assets unless mechanics change.</li>
+<li>Integrate replacement assets and update the manifest.</li>
+</ol>
+<p>If the reskin or retheme is intended as a game mutation, follow the Game Mutation approval workflow before this checklist.</p>
+<h2 id="web-build-automated-playtest">Web Build Automated Playtest</h2>
+<p>For Phaser, Flutter web, Vite, or any other browser-playable build:</p>
+<ol>
+<li>Read the game docs and relevant source before writing the test. Identify controls, objective, core loop, progression, upgrades/rewards, win/loss or completion states, expected UI surfaces, and intended art scale.</li>
+<li>If those facts cannot be discovered, ask the user or developer for the missing test contract before relying on random input.</li>
+<li>Create <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code> before the run. Use a local timestamp such as <code>20260512-143022</code> and a concise kebab-case iteration name.</li>
+<li>Use Playwright to load the game in a real browser, configuring screenshots, reports, traces, and videos to write into that directory when Playwright or equivalent local browser tooling is already available. Do not install extra system software only for recording; if the existing browser tooling cannot record, capture the exact skip or failure reason.</li>
+<li>Prefer a simple goal-directed play policy derived from the docs and runtime state over random movement. The run must reach a representative deeper state, not just menu -&gt; first gameplay -&gt; failure.</li>
+<li>Capture screenshots at every critical event: loading/menu, first gameplay, UI-heavy gameplay, progression or upgrade moments, dense gameplay, boss/special encounter when applicable, win/loss or completion, and any bug candidates.</li>
+<li>Run deterministic checks for boot/runtime errors, scene transitions, controls, game state, DOM/HUD geometry, text bounds/readability signals, asset presence, and coverage goals.</li>
+<li>Run a screenshot-based visual review, using a VLM when available, for overlaps, occlusion, unreadable text, unsafe UI placement, placeholder/low-effort assets, visual hierarchy, and polish concerns. Include subjective art/readability warnings in the report even when the build passes.</li>
+<li>Use assisted state changes only when natural play cannot reach a required event within budget. Label assisted coverage clearly and do not claim it proves the natural gameplay balance.</li>
+<li>Record video by default when Playwright or local browser tooling already supports it without destabilizing the run. Screenshots remain required as supplemental checkpoint evidence, not as a silent replacement for video.</li>
+<li>Ensure every playtest report includes either video artifact paths or an explicit video skip/failure reason, and mention the same in the final user-facing summary.</li>
+<li>Move any artifacts created elsewhere into the same run directory immediately after the test.</li>
+<li>Save or reference the run directory in the build plan or <code>docs/feature_status.md</code>.</li>
+<li>Ask for speech-friendly feedback at the final handoff or genuine blocker. During delegated repair iterations, retain reports and continue; save received preferences in the existing calibration files.</li>
+<li>Treat blank canvas, missing assets, broken controls, unreachable required scenes, missing completion states, objective visual overlap corroborated by screenshot/geometry, or unreadable required UI as build blockers unless the approved plan explicitly defers them.</li>
+</ol>
+<h2 id="asset-generation-order">Asset Generation Order</h2>
+<p>Prefer this order for readability and faster integration:</p>
+<ol>
+<li>Core player/enemy/world images.</li>
+<li>UI and secondary images.</li>
+<li>SFX tied to moment-to-moment interactions, generated through Arcane Forge backend APIs.</li>
+<li>Music loops and longer ambience, generated through Arcane Forge backend APIs.</li>
+</ol>
+<p>Use existing local assets when they already match the docs.</p>
+<h2 id="audio-generation">Audio Generation</h2>
+<p>Use Arcane Forge SFX and music generation as the default path for planned audio. Code-generated Web Audio tones, synth loops, or other local placeholder audio are allowed only when the backend is unavailable and the user explicitly approves a temporary fallback. When a fallback is used, record the reason, replacement plan, and affected manifest entries in the current build plan.</p>
+<h2 id="image-generation-latency-and-candidates">Image Generation Latency And Candidates</h2>
+<p>Image generation can take several minutes, especially when the upstream provider is slow. Agents should poll patiently and rely on backend terminal states instead of guessing from elapsed time.</p>
+<p>For each image asset, generate three candidates by default. Review the candidates against the art doc and asset requirements, mark the selected candidate as favorite when useful, download it, and integrate that selected file. Keep non-selected candidates in backend history unless the user asks for cleanup.</p>
+<h2 id="external-image-upload-and-comments">External Image Upload And Comments</h2>
+<p>Use external upload when the image was authored locally, generated through another provider, or imported from project history.</p>
+<ol>
+<li>Preserve any available generation prompt in a local prompt file or version-1 upload manifest.</li>
+<li>Run <code>image upload --name</code> for a new logical asset, <code>--asset-id</code> for an existing asset, or <code>--generation-id</code> to retry a registered generation.</li>
+<li>For batches, run <code>image upload-manifest --dry-run</code> first. Review decoded format/dimensions, hashes, duplicate-key checks, project membership, and referenced asset ownership.</li>
+<li>Execute the manifest to a new append-only result ledger. Resume only with <code>--resume-from</code>; do not edit the input manifest or an earlier ledger.</li>
+<li>Update <code>docs/asset_manifest.json</code> when the imported asset is part of the game workspace's planned asset set.</li>
+</ol>
+<p>Use <code>comments list/add/edit/delete</code> for project and resource discussion. Treat comments as collaboration evidence, not approved design truth. Only promote a comment into <code>.arcane-forge/project-context.json</code>, <code>docs/design_memory.md</code>, a GDD, or another canonical document after explicit human confirmation.</p></main></body></html>

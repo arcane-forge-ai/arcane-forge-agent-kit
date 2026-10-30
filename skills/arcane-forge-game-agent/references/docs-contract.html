@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Arcane Forge Docs Contract</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="arcane-forge-docs-contract">Arcane Forge Docs Contract</h1>
+<p>Every game workspace should keep design and build state under <code>docs/</code>.</p>
+<h2 id="required-files">Required Files</h2>
+<ul>
+<li><code>docs/gdd.md</code>: core game design, gameplay loop, controls, systems, progression, and acceptance criteria.</li>
+<li><code>docs/delta_pitch.md</code>: human-approved or explicitly delegated working mutation pitch. Required before mutation builds.</li>
+<li><code>docs/delta_gdd.md</code>: human-approved or explicitly delegated working mutation GDD. Required before mutation builds.</li>
+<li><code>docs/reverse_gdd.md</code>: reference-video analysis when requested; evidence, not the new game's approved design.</li>
+<li><code>docs/art_design.md</code>: art direction, camera/framing, asset list, sizes, style constraints, and prompt notes.</li>
+<li><code>docs/audio_design.md</code>: SFX list, music list, timing, mood, loop requirements, and implementation notes.</li>
+<li><code>docs/implementation_plan.md</code>: long-lived implementation strategy and architecture notes.</li>
+<li><code>docs/build_plan/&lt;plan_title&gt;.md</code>: historical build or iteration plan. Required before code edits or asset generation.</li>
+<li><code>docs/feature_status.md</code>: implemented, in-progress, blocked, waiting-for-test, and deferred items.</li>
+<li><code>docs/asset_manifest.json</code>: structured asset state.</li>
+<li><code>docs/design_memory.md</code>: human-readable mirror of durable project context from <code>.arcane-forge/project-context.json</code>. Create or update when facts, decisions, preferences, open questions, rejected ideas, or active document targets change.</li>
+<li><code>docs/test_preferences.md</code>: repo-local playtest calibration, subjective visual/game-feel preferences, and accepted design intent. Create after the first user feedback on a playtest report.</li>
+<li><code>docs/playtest_feedback.json</code>: optional structured feedback history keyed by report finding IDs. Create when structured feedback would help future automated playtests.</li>
+</ul>
+<h2 id="project-context">Project Context</h2>
+<p>Persist durable design context in the workspace:</p>
+<ul>
+<li>Machine store: <code>.arcane-forge/project-context.json</code></li>
+<li>Human mirror: <code>docs/design_memory.md</code></li>
+</ul>
+<p>The machine store should include:</p>
+<ul>
+<li><code>established_facts</code>: confirmed facts about the game and constraints.</li>
+<li><code>design_decisions</code>: user-approved decisions and rationale when known.</li>
+<li><code>agent_decisions</code>: agent-selected working decisions under explicit delegation; local-only pending human review.</li>
+<li><code>user_preferences</code>: durable preferences about taste, workflow, scope, or review style.</li>
+<li><code>open_questions</code>: unresolved questions with priority.</li>
+<li><code>rejected_ideas</code>: ideas, options, or findings the user rejected.</li>
+<li><code>active_document_path</code>: the current intended document target when known.</li>
+</ul>
+<p>Merge project-context updates local-first. Do not overwrite the whole store unless the user asks for a reset. Dedupe equivalent records, close open questions when a fact or decision answers them, and keep high-priority questions during compression.</p>
+<p>When syncing local project context to Arcane Forge service, map local buckets to service project-context types:</p>
+<ul>
+<li><code>established_facts</code> -&gt; <code>domain_concept</code></li>
+<li><code>design_decisions</code> -&gt; <code>decision</code></li>
+<li><code>user_preferences</code> -&gt; <code>preference</code></li>
+<li><code>rejected_ideas</code> -&gt; <code>rejection</code></li>
+<li><code>open_questions</code> -&gt; durable local docs only until the project-context service supports a question type</li>
+<li><code>agent_decisions</code> -&gt; local-only; never automatically converted to confirmed service decisions</li>
+</ul>
+<h2 id="authorship-and-review-status">Authorship And Review Status</h2>
+<p>Every newly generated design document must identify its source/author, execution authority (<code>interactive</code> or <code>delegated</code>), and human-review status. A delegated GDD may be the implementation basis while marked <code>pending_human_review</code>; do not write "approved" merely because the agent chose it. Keep user-confirmed constraints separate from agent choices. A synced working document retains these labels; uploading it does not confirm its contents in project context.</p>
+<p>Use <code>agent_decisions</code> records such as <code>{"decision": "Use a rotating gravity field", "source_run_id": "run-id", "source": "agent_delegated"}</code>. Keep agent-rejected options in the run/design rationale rather than claiming the human rejected them. Only explicit human feedback can promote a choice into <code>design_decisions</code>; preserve the decision's provenance and reconcile its pending record without dropping unrelated context.</p>
+<h2 id="reverse-gdd-and-original-directions">Reverse GDD And Original Directions</h2>
+<p>Include source/provenance, source duration, provider/model and prompt/schema versions, time-coded <code>observed_in_video</code>, <code>likely_inferred</code>, and <code>speculative_extension</code> sections, and uncertainties. Cover loop, controls, state, entities, progression, failure/reward conditions, and feedback using evidence references. A summary of an inference must remain labeled inferred. Absence from a short clip does not prove a rule does not exist.</p>
+<p>Offer a few original mechanical/visual directions after analysis. Unless the user delegated or requested more, wait for selection before full new-game design or code. Do not treat a reverse GDD as an approved GDD or require implementation of a reference clone.</p>
+<h2 id="portable-artifacts">Portable Artifacts</h2>
+<p>Write into the user-selected workspace, never an assumed personal directory. Pair generated Markdown documents with dark HTML using the skill's <code>scripts/render_docs.py</code> internal helper, including design memory and reports. Keep credentials, provider request bodies, base64 media, and private auth files out of docs and sync. Resume information belongs in <code>.arcane-forge/run.json</code>; record the user brief/authority, selected workspace, active work, artifact pointers, known generation IDs, and blockers without credentials.</p>
+<h2 id="section-markers">Section Markers</h2>
+<p>For docs that will be updated repeatedly, prefer section markers before level-two headings:</p>
+<pre><code class="language-markdown">&lt;!-- section_id: core_loop --&gt;
+
+## Core Loop
+
+...
+</code></pre>
+<p>When updating a section, preserve unrelated sections and user edits. If no docs exist, create the first relevant <code>.md</code> file when the user asks to document something. If multiple docs exist and the target is ambiguous, ask one concise target-selection question.</p>
+<h2 id="sync-contract">Sync Contract</h2>
+<p>Use <code>.arcane-forge/sync-manifest.json</code> to track local and remote document state:</p>
+<ul>
+<li><code>file_path</code></li>
+<li><code>document_name</code></li>
+<li><code>remote_file_id</code></li>
+<li><code>remote_created_at</code></li>
+<li><code>remote_authority_level</code></li>
+<li><code>local_hash</code></li>
+<li><code>last_pulled_hash</code></li>
+<li><code>last_uploaded_hash</code></li>
+<li><code>last_downloaded_at</code></li>
+<li><code>last_uploaded_at</code></li>
+</ul>
+<p>Docs sync uses the Arcane Forge Knowledge Base file API, not the GDA v2 design-document/version API:</p>
+<ul>
+<li><code>GET /api/v1/projects/{project_id}/files</code></li>
+<li><code>GET /api/v1/projects/{project_id}/files/{file_id}/download</code></li>
+<li><code>POST /api/v1/projects/{project_id}/files</code></li>
+</ul>
+<p>The upload endpoint is shared by new local docs and changed existing docs. Send multipart/form-data with <code>file</code> containing local bytes named with the local basename, plus <code>filename</code> containing the Arcane Forge document name, normally the workspace-relative docs path. The backend creates the new active KB entry/version and deprecates older entries.</p>
+<p>Pull remote docs before major design edits when auth and project config are available. Pull resolves active document entries by <code>document_name</code>, skips non-document entries, downloads through signed URLs, and skips entries that are not storage-backed or not completed. Push human-approved or labeled delegated working docs after milestones. If the tracked remote file changed, stop and report a conflict instead of overwriting.</p>
+<p>Remote project-context sync uses existing GDA v2 service routes:</p>
+<ul>
+<li><code>GET /api/v2/design-agent/projects/{project_id}/project-context</code></li>
+<li><code>POST /api/v2/design-agent/projects/{project_id}/project-context</code></li>
+<li><code>PATCH /api/v2/design-agent/projects/{project_id}/project-context/{entry_id}</code></li>
+<li><code>DELETE /api/v2/design-agent/projects/{project_id}/project-context/{entry_id}</code></li>
+</ul>
+<p>The sync manifest should record context metadata under <code>context</code>, including local hash, remote hash, remote entry ids, <code>project_memory_version</code>, last pulled hash/time, and last uploaded hash/time. Do not silently delete remote project-context entries during local push. Create missing confirmed entries, skip exact duplicates, and report unsupported local buckets.</p>
+<p>Project-context reconciliation should be semantic, not append-only. When local memory and remote project context disagree, inspect the evidence and produce an explicit reconcile plan:</p>
+<ul>
+<li><code>create</code>: add a missing durable fact, decision, preference, or rejection.</li>
+<li><code>update</code>: replace an obsolete or weaker remote entry with clearer current wording.</li>
+<li><code>delete</code>: remove a remote entry that is wrong, superseded, or no longer accepted.</li>
+<li><code>keep</code>: leave equivalent or still-useful entries unchanged.</li>
+</ul>
+<p>Apply remote deletes only after explicit review or approval. The CLI enforces this with <code>context apply-plan --allow-delete</code>. After applying the plan, refresh <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code> so local memory reflects the service-visible project context plus durable local-only open questions.</p>
+<p>Codex session context is maintained by Codex. Do not mirror normal Codex session state into Arcane Forge Studio session-context APIs by default.</p>
+<p>Studio session context panel state is separate from project context:</p>
+<ul>
+<li><code>GET /api/v2/design-agent/sessions/{session_id}/context</code></li>
+<li><code>PATCH /api/v2/design-agent/sessions/{session_id}/context</code></li>
+</ul>
+<p>Use these session routes only when explicitly continuing or importing an old Studio GDA session. Durable open questions for Codex-led work should remain in <code>.arcane-forge/project-context.json</code> and <code>docs/design_memory.md</code>; promote only accepted durable facts, decisions, preferences, and rejections into service project context.</p>
+<h2 id="asset-manifest-shape">Asset Manifest Shape</h2>
+<p>Use a top-level object with <code>version</code> and <code>assets</code>.</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;assets&quot;: [
+    {
+      &quot;id&quot;: &quot;player_ship&quot;,
+      &quot;kind&quot;: &quot;image&quot;,
+      &quot;name&quot;: &quot;Player Ship&quot;,
+      &quot;description&quot;: &quot;Readable player avatar for portrait play.&quot;,
+      &quot;prompt&quot;: &quot;Sleek readable player ship, transparent background...&quot;,
+      &quot;tags&quot;: [&quot;player&quot;, &quot;sprite&quot;],
+      &quot;backend_asset_id&quot;: null,
+      &quot;backend_generation_id&quot;: null,
+      &quot;status&quot;: &quot;planned&quot;,
+      &quot;local_path&quot;: null,
+      &quot;integration_status&quot;: &quot;not_started&quot;,
+      &quot;requirements&quot;: {
+        &quot;size&quot;: &quot;512x512&quot;,
+        &quot;aspect_ratio&quot;: &quot;1:1&quot;,
+        &quot;remove_background&quot;: true
+      },
+      &quot;notes&quot;: &quot;&quot;
+    }
+  ]
+}
+</code></pre>
+<h2 id="status-values">Status Values</h2>
+<p>Asset <code>status</code>:</p>
+<ul>
+<li><code>planned</code></li>
+<li><code>created</code></li>
+<li><code>generating</code></li>
+<li><code>completed</code></li>
+<li><code>failed</code></li>
+<li><code>abandoned</code></li>
+</ul>
+<p>Asset <code>integration_status</code>:</p>
+<ul>
+<li><code>not_started</code></li>
+<li><code>downloaded</code></li>
+<li><code>integrated</code></li>
+<li><code>needs_review</code></li>
+<li><code>replaced</code></li>
+</ul>
+<h2 id="build-plan-rules">Build Plan Rules</h2>
+<p>Create <code>docs/build_plan/</code> when needed and write a new plan file before build-mode asset generation or code edits. Name each plan with a concise kebab-case title, for example <code>docs/build_plan/add-boss-wave.md</code> or <code>docs/build_plan/reskin-neon-noir.md</code>. Keep each plan concrete enough that another agent could continue the work without guessing.</p>
+<p>Minimum sections:</p>
+<ul>
+<li>Goal</li>
+<li>Current State</li>
+<li>Code Tasks</li>
+<li>Asset Tasks</li>
+<li>Integration Order</li>
+<li>Verification</li>
+<li>Risks</li>
+</ul>
+<p>For web builds, the Verification section must name the automated browser playtest flow, deterministic checks, visual/VLM screenshot review checkpoints, progression depth targets, planned video capture method, video artifact path or explicit skip criteria, the expected <code>test_result/&lt;timestamp&gt;_&lt;iteration-name&gt;/</code> artifact directory, and the criteria used to decide the game is playable and complete. If the test needs a runtime bridge or dev-only controls, describe the bridge contract and how assisted events will be labeled.</p>
+<h2 id="playtest-calibration-docs">Playtest Calibration Docs</h2>
+<p>Use <code>docs/test_preferences.md</code> to preserve user feedback that should affect future subjective visual, feel, balance, or polish judgments. Keep it short and written in the user's language when useful.</p>
+<p>Suggested sections:</p>
+<ul>
+<li>Accepted Design Intent</li>
+<li>Rejected Findings</li>
+<li>Visual And Readability Preferences</li>
+<li>Balance And Game-Feel Preferences</li>
+<li>Open Questions</li>
+</ul>
+<p>Use <code>docs/playtest_feedback.json</code> when structured history is useful:</p>
+<pre><code class="language-json">{
+  &quot;version&quot;: 1,
+  &quot;feedback&quot;: [
+    {
+      &quot;report_dir&quot;: &quot;test_result/20260529-120000_automated-playtest&quot;,
+      &quot;finding_id&quot;: &quot;V-002&quot;,
+      &quot;decision&quot;: &quot;rejected&quot;,
+      &quot;summary&quot;: &quot;Dense enemy crowding is intentional pressure and should not be flagged by itself.&quot;,
+      &quot;applies_to&quot;: [&quot;visual_density&quot;, &quot;enemy_crowding&quot;],
+      &quot;created_at&quot;: &quot;2026-05-29T12:00:00+08:00&quot;
+    }
+  ]
+}
+</code></pre>
+<p>Do not use these docs to suppress deterministic blockers. Preferences can calibrate subjective warnings; objective failures still need evidence and reporting.</p>
+<h2 id="mutation-docs">Mutation Docs</h2>
+<p>Use mutation docs when creating a variation of an existing game.</p>
+<p><code>docs/delta_pitch.md</code> minimum sections:</p>
+<ul>
+<li>Source Game</li>
+<li>Shared Concepts</li>
+<li>Proposed Changes</li>
+<li>New Player Experience</li>
+<li>Scope</li>
+<li>Acceptance Criteria</li>
+<li>Approval Status</li>
+</ul>
+<p><code>docs/delta_gdd.md</code> minimum sections:</p>
+<ul>
+<li>Selected Pitch Summary (identify human approval or delegated agent selection)</li>
+<li>Inherited Systems</li>
+<li>Changed Systems</li>
+<li>Controls</li>
+<li>Content And Progression</li>
+<li>Art Delta</li>
+<li>Audio Delta</li>
+<li>Technical Delta</li>
+<li>Acceptance Criteria</li>
+<li>Approval Status</li>
+</ul>
+<p>Interactive mutation work requires user approval of both documents before assets/code. Explicit end-to-end delegation permits execution after both working documents are complete, labeled pending human review, and a build plan is saved. Delegation does not fabricate approval or remove the final human playtest gate.</p>
+<h2 id="gap-resolution-docs">Gap Resolution Docs</h2>
+<p>When documenting a design gap or decision analysis, include:</p>
+<ul>
+<li>Gap Analysis</li>
+<li>Current State</li>
+<li>Evidence Reviewed</li>
+<li>Recommended Approaches</li>
+<li>Recommended Decision</li>
+<li>Validation Plan</li>
+<li>Open Questions</li>
+</ul>
+<p>Store accepted decisions in both the target design doc and project context.</p>
+<h2 id="existing-docs">Existing Docs</h2>
+<p>If a workspace already uses differently named docs, preserve them and add the required normalized files only when needed. Link or summarize older docs instead of deleting them.</p></main></body></html>

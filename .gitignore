@@ -43,3 +43,9 @@ pnpm-debug.log*
 tmp/
 temp/
 *.log
+test_result/
+
+# Local recovery archives (never part of the installable skill)
+*.tar.gz
+*.tgz
+*.zip

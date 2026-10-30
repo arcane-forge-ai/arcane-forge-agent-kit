@@ -1,0 +1,13 @@
+{
+  "name": "arcane-forge-browser-test-harness-template",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "playtest": "node src/run-playtest.mjs",
+    "report:html": "node src/generate-html-report.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}

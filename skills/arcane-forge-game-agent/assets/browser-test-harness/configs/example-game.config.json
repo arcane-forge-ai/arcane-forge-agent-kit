@@ -1,0 +1,69 @@
+{
+  "gameName": "Example Browser Game",
+  "iterationName": "automated-playtest",
+  "gameRoot": "/absolute/path/to/game",
+  "artifactRoot": "test_result",
+  "targetUrl": "http://127.0.0.1:5173/?qa=1",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "recordVideo": true,
+  "server": {
+    "enabled": true,
+    "command": "npm",
+    "args": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5173"],
+    "url": "http://127.0.0.1:5173/"
+  },
+  "engine": {
+    "type": "phaser",
+    "gameGlobal": "__AF_PHASER_GAME__"
+  },
+  "feedback": {
+    "preferencesMarkdown": "docs/test_preferences.md",
+    "feedbackJson": "docs/playtest_feedback.json"
+  },
+  "requiredTextureKeys": [],
+  "checkpoints": [
+    {
+      "name": "menu",
+      "description": "First stable menu or title screen.",
+      "expectedScene": null
+    },
+    {
+      "name": "first_gameplay",
+      "description": "First stable gameplay state after starting.",
+      "expectedScene": null
+    },
+    {
+      "name": "deeper_progression",
+      "description": "A representative progression state derived from the GDD.",
+      "expectedScene": null
+    },
+    {
+      "name": "completion_or_failure",
+      "description": "Win, loss, or approved completion/failure state.",
+      "expectedScene": null
+    }
+  ],
+  "playPolicy": {
+    "notes": "Replace these steps with a game-specific policy derived from docs/gdd.md and source code.",
+    "steps": [
+      { "action": "wait", "ms": 1000 },
+      { "action": "checkpoint", "name": "menu" },
+      { "action": "press", "key": "Enter" },
+      { "action": "wait", "ms": 1500 },
+      { "action": "checkpoint", "name": "first_gameplay" }
+    ]
+  },
+  "visualReview": {
+    "rubric": [
+      "Is the objective understandable from the screenshot without reading runtime state?",
+      "Are required UI labels readable, inside bounds, and not overlapping controls or gameplay?",
+      "Are player, hazards, interactables, rewards, and progression signals visually distinguishable?",
+      "Do sprite scale and information density match the intended gameplay context?",
+      "Are there missing, placeholder, low-effort, inconsistent, or off-theme assets?",
+      "Are subjective art or polish issues worth reporting even if non-blocking?"
+    ]
+  }
+}

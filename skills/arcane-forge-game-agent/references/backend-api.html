@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Arcane Forge Backend API Reference</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="arcane-forge-backend-api-reference">Arcane Forge Backend API Reference</h1>
+<p>Default base URL:</p>
+<pre><code class="language-text">https://arcane-forge-service.dev.arcaneforge.ai/
+</code></pre>
+<p>The CLI appends <code>/api/v1</code> for asset, project, and Knowledge Base file calls. It appends <code>/api/v2/design-agent</code> only for GDA v2 project-context and session-context calls.</p>
+<h2 id="auth">Auth</h2>
+<p>Preferred auth is Supabase email/password login. The CLI calls:</p>
+<ul>
+<li><code>POST {SUPABASE_URL}/auth/v1/token?grant_type=password</code></li>
+<li><code>POST {SUPABASE_URL}/auth/v1/token?grant_type=refresh_token</code></li>
+</ul>
+<p>Headers:</p>
+<ul>
+<li><code>apikey: {SUPABASE_ANON_KEY}</code></li>
+<li><code>Content-Type: application/json</code></li>
+</ul>
+<p>Arcane Forge API headers:</p>
+<ul>
+<li>Supabase/manual token: <code>Authorization: Bearer &lt;token&gt;</code></li>
+<li>Dev fallback: <code>X-User-ID: &lt;uuid&gt;</code> when backend supports <code>ALLOW_DEV_AUTH=true</code></li>
+</ul>
+<h2 id="projects">Projects</h2>
+<ul>
+<li><code>GET /api/v1/projects</code></li>
+<li><code>POST /api/v1/projects</code></li>
+</ul>
+<p>Create body:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Game Name&quot;,
+  &quot;description&quot;: &quot;Short description&quot;
+}
+</code></pre>
+<h2 id="knowledge-base-document-files">Knowledge Base Document Files</h2>
+<p>Base path:</p>
+<pre><code class="language-text">/api/v1
+</code></pre>
+<p>Workspace doc sync uses the same Knowledge Base file endpoints as the VS Code extension and Studio service:</p>
+<ul>
+<li><code>GET /projects/{project_id}/files</code></li>
+<li><code>GET /projects/{project_id}/files/{file_id}/download</code></li>
+<li><code>POST /projects/{project_id}/files</code></li>
+</ul>
+<p>List responses are filtered locally to <code>entry_type == "document"</code>. The active remote document for each <code>document_name</code> is the newest non-deprecated file entry, ordered by <code>created_at</code> then <code>id</code>. Remote entries are considered ready only when they have storage and <code>status</code> is empty or <code>completed</code>.</p>
+<p>Pull uses the signed download URL flow:</p>
+<ol>
+<li><code>GET /projects/{project_id}/files</code></li>
+<li>Resolve active ready document entries.</li>
+<li><code>GET /projects/{project_id}/files/{file_id}/download</code></li>
+<li>Raw <code>GET</code> on the returned signed <code>download_url</code>.</li>
+</ol>
+<p>Push uses one multipart upload endpoint for both new local docs and changed existing docs:</p>
+<pre><code class="language-text">POST /projects/{project_id}/files
+Content-Type: multipart/form-data
+</code></pre>
+<p>Multipart fields:</p>
+<ul>
+<li><code>file</code>: local file bytes, with multipart filename set to <code>path.basename(localFilePath)</code>.</li>
+<li><code>filename</code>: Arcane Forge document name, normally the workspace-relative docs path such as <code>gdd.md</code> or <code>systems/economy.md</code>.</li>
+</ul>
+<p>There is no in-place content update call in this sync flow. Uploading a changed existing document relies on backend Knowledge Base behavior: create a new active KB file entry/version and deprecate the old one. The CLI relists files after upload and records the new active <code>remote_file_id</code>.</p>
+<p>Manifest document entries use file-id tracking:</p>
+<pre><code class="language-json">{
+  &quot;file_path&quot;: &quot;gdd.md&quot;,
+  &quot;document_name&quot;: &quot;gdd.md&quot;,
+  &quot;remote_file_id&quot;: 123,
+  &quot;remote_created_at&quot;: &quot;2026-07-07T00:00:00Z&quot;,
+  &quot;remote_authority_level&quot;: &quot;reference&quot;,
+  &quot;local_hash&quot;: &quot;sha256...&quot;,
+  &quot;last_pulled_hash&quot;: &quot;sha256...&quot;,
+  &quot;last_uploaded_hash&quot;: &quot;sha256...&quot;,
+  &quot;last_downloaded_at&quot;: &quot;2026-07-07T00:00:00Z&quot;,
+  &quot;last_uploaded_at&quot;: &quot;2026-07-07T00:00:00Z&quot;
+}
+</code></pre>
+<p>Before pushing a changed local document, the CLI compares the tracked <code>remote_file_id</code> against the current active remote entry for the same <code>document_name</code>. If the active remote id changed, it reports a conflict unless <code>--force</code> is supplied.</p>
+<h2 id="gda-v2-project-context-and-session-extraction">GDA v2 Project Context And Session Extraction</h2>
+<p>Project context is stored by the service-backed GDA v2 project memory and exposed through:</p>
+<ul>
+<li><code>GET /projects/{project_id}/project-context</code></li>
+<li><code>POST /projects/{project_id}/project-context</code></li>
+<li><code>PATCH /projects/{project_id}/project-context/{entry_id}</code></li>
+<li><code>DELETE /projects/{project_id}/project-context/{entry_id}</code></li>
+<li><code>POST /sessions/{session_id}/knowledge/extract</code></li>
+</ul>
+<p>List query parameters:</p>
+<ul>
+<li><code>limit</code>: 1-200, default 50 in the service.</li>
+<li><code>cursor</code>: page cursor from <code>next_cursor</code>.</li>
+<li><code>type</code>: optional filter, one of <code>preference</code>, <code>decision</code>, <code>rejection</code>, <code>domain_concept</code>.</li>
+<li><code>q</code>: optional text query.</li>
+</ul>
+<p>List response:</p>
+<pre><code class="language-json">{
+  &quot;items&quot;: [
+    {
+      &quot;id&quot;: &quot;mem_...&quot;,
+      &quot;type&quot;: &quot;decision&quot;,
+      &quot;content&quot;: &quot;Use local two-player first.&quot;,
+      &quot;status&quot;: &quot;confirmed&quot;,
+      &quot;source_session_id&quot;: &quot;manual&quot;,
+      &quot;source_history_index&quot;: 0,
+      &quot;original_text&quot;: null,
+      &quot;created_at&quot;: &quot;2026-06-27T00:00:00Z&quot;,
+      &quot;superseded_by&quot;: null
+    }
+  ],
+  &quot;next_cursor&quot;: null,
+  &quot;project_memory_version&quot;: 4
+}
+</code></pre>
+<p>Create body:</p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;decision&quot;,
+  &quot;content&quot;: &quot;Use local two-player first.&quot;,
+  &quot;original_text&quot;: &quot;Optional source quote&quot;
+}
+</code></pre>
+<p>Update body:</p>
+<pre><code class="language-json">{
+  &quot;content&quot;: &quot;Updated context text&quot;,
+  &quot;type&quot;: &quot;decision&quot;,
+  &quot;version&quot;: 4
+}
+</code></pre>
+<p>The service accepts only <code>preference</code>, <code>decision</code>, <code>rejection</code>, and <code>domain_concept</code>. Local <code>open_questions</code> remain local-only unless the service adds a question type. Session extraction creates pending knowledge from a session; it does not automatically mean every extracted item is confirmed project context.</p>
+<p>Project-context reconciliation commands:</p>
+<pre><code class="language-bash">python3 scripts/arcane_forge.py --workspace /path/to/game context diff --project-id 123
+python3 scripts/arcane_forge.py --workspace /path/to/game context apply-plan --project-id 123 --input reconcile-plan.json
+</code></pre>
+<p>Reconcile plan shape:</p>
+<pre><code class="language-json">{
+  &quot;operations&quot;: [
+    {&quot;op&quot;: &quot;create&quot;, &quot;type&quot;: &quot;decision&quot;, &quot;content&quot;: &quot;Use local two-player first.&quot;},
+    {&quot;op&quot;: &quot;update&quot;, &quot;entry_id&quot;: &quot;mem_123&quot;, &quot;content&quot;: &quot;Keep chess rules legible.&quot;},
+    {&quot;op&quot;: &quot;delete&quot;, &quot;entry_id&quot;: &quot;mem_456&quot;}
+  ],
+  &quot;local_context&quot;: {
+    &quot;open_questions&quot;: [
+      {&quot;question&quot;: &quot;Should bribe gold transfer to the opponent?&quot;, &quot;priority&quot;: &quot;medium&quot;}
+    ]
+  }
+}
+</code></pre>
+<p><code>apply-plan</code> requires <code>--allow-delete</code> when the plan contains deletes. Treat the plan as agent-authored semantic reconciliation: inspect local docs/context and remote project-context entries first, then decide whether each item is an add, update, delete, or keep. The CLI applies the reviewed operations and refreshes <code>.arcane-forge/project-context.json</code> plus <code>docs/design_memory.md</code>.</p>
+<h2 id="optional-gda-v2-session-context-panel">Optional GDA v2 Session Context Panel</h2>
+<p>Codex session context is maintained by Codex during Codex-led work. Do not mirror ordinary Codex session state into Arcane Forge Studio session-context APIs. The routes below are only for explicitly continuing, inspecting, or importing an old Studio GDA session.</p>
+<p>Session context is per-session and drives the Arcane Forge Studio context panel:</p>
+<ul>
+<li><code>GET /sessions/{session_id}/context</code></li>
+<li><code>PATCH /sessions/{session_id}/context</code></li>
+</ul>
+<p>Read response fields:</p>
+<ul>
+<li><code>established_facts</code></li>
+<li><code>open_questions</code></li>
+<li><code>design_decisions</code></li>
+<li><code>user_preferences</code></li>
+<li><code>stages</code></li>
+<li><code>current_focus</code></li>
+</ul>
+<p>Patch body:</p>
+<pre><code class="language-json">{
+  &quot;key&quot;: &quot;open_questions_remove&quot;,
+  &quot;value&quot;: {&quot;question&quot;: &quot;Should bribe gold transfer to the opponent?&quot;}
+}
+</code></pre>
+<p>Optional CLI commands:</p>
+<pre><code class="language-bash">python3 scripts/arcane_forge.py --workspace /path/to/game context session-get --session-id SESSION_ID
+python3 scripts/arcane_forge.py --workspace /path/to/game context session-pull --session-id SESSION_ID --project-id 123
+</code></pre>
+<p>Use project context for durable memory that should be visible across Arcane Forge Studio/web/service continuation. Keep Codex-led open questions in local project memory and <code>docs/design_memory.md</code> until the service adds project-level question support.</p>
+<h2 id="image-assets">Image Assets</h2>
+<ul>
+<li><code>GET /api/v1/{project_id}/assets</code></li>
+<li><code>POST /api/v1/{project_id}/assets</code></li>
+<li><code>POST /api/v1/{project_id}/assets/batch-create</code></li>
+<li><code>POST /api/v1/assets/{asset_id}/generations</code></li>
+<li><code>GET /api/v1/generations/{generation_id}</code></li>
+<li><code>POST /api/v1/generations/{generation_id}/favorite</code></li>
+<li><code>POST /api/v1/{project_id}/assets/generate-prompt</code></li>
+<li><code>POST /api/v1/{project_id}/assets/extract</code></li>
+</ul>
+<p>Asset body:</p>
+<pre><code class="language-json">{
+  &quot;name&quot;: &quot;Player Ship&quot;,
+  &quot;description&quot;: &quot;Readable player avatar&quot;,
+  &quot;tags&quot;: [&quot;player&quot;, &quot;sprite&quot;],
+  &quot;metadata&quot;: {}
+}
+</code></pre>
+<p>Generation body:</p>
+<pre><code class="language-json">{
+  &quot;prompt&quot;: &quot;Image prompt&quot;,
+  &quot;model&quot;: &quot;gpt-image-1&quot;,
+  &quot;generation_config&quot;: {
+    &quot;remove_background&quot;: true,
+    &quot;aspect_ratio&quot;: &quot;1:1&quot;,
+    &quot;quality&quot;: &quot;medium&quot;
+  }
+}
+</code></pre>
+<p>The CLI defaults to three image generation requests per image asset because image quality is variable. During delegated work, submit those three candidates individually with <code>--count 1</code>, recording each returned generation ID before the next request so interruption cannot lose earlier submissions. One candidate total is appropriate only when explicitly conserving quota or doing a connectivity smoke test.</p>
+<h3 id="external-image-registration-and-upload">External Image Registration And Upload</h3>
+<ul>
+<li><code>POST /api/v1/assets/{asset_id}/generations/external</code></li>
+<li><code>POST /api/v1/generations/{generation_id}/upload</code></li>
+</ul>
+<p>Registration requires asset-project membership and returns a pending normal image generation. It accepts optional prompt, provider, model, generation configuration, source timestamp, and metadata. <code>origin</code> is <code>external_generated</code>, <code>user_authored</code>, or <code>historical_import</code>.</p>
+<p>Upload keeps the existing multipart <code>file</code> field but now requires generation-project membership. The service decodes PNG, JPEG, or WebP content up to the configured 50 MiB default, records SHA-256 and upload provenance, and supports retry with the same pending or failed generation ID. Completed-generation replacement remains compatible.</p>
+<p>Public Supabase image URLs, <code>GET /api/v1/files/images/{image_id}</code>, and <code>GET /api/v1/assets/{asset_id}/thumbnail</code> remain public. Do not infer that image metadata or upload mutation is public.</p>
+<p>Single-upload commands:</p>
+<pre><code class="language-bash">python3 scripts/arcane_forge.py image upload --project-id 50 --name &quot;Sunlit King&quot; --file assets/sunlit-king.png --prompt-file prompts/sunlit-king.md
+python3 scripts/arcane_forge.py image upload --asset-id ASSET_ID --file assets/variant.webp --origin user_authored
+python3 scripts/arcane_forge.py image upload --generation-id GENERATION_ID --file assets/retry.png
+</code></pre>
+<p><code>image upload-manifest</code> accepts a version-1 manifest grouping image entries under logical assets. <code>--dry-run</code> makes only member-protected read requests. Execution writes a new append-only JSONL ledger, and <code>--resume-from</code> rejects changed manifests or file hashes, skips completed entries, and reuses a recorded generation ID for failed uploads.</p>
+<p>Agents must preserve any external generation prompt in a local prompt file or the import manifest. Inline single-upload prompts are copied to <code>.arcane-forge/prompts/</code>.</p>
+<h2 id="resource-comments">Resource Comments</h2>
+<ul>
+<li><code>GET /api/v1/projects/{project_id}/comments</code></li>
+<li><code>POST /api/v1/projects/{project_id}/comments</code></li>
+<li><code>PATCH /api/v1/projects/{project_id}/comments/{comment_id}</code></li>
+<li><code>DELETE /api/v1/projects/{project_id}/comments/{comment_id}</code></li>
+</ul>
+<p>Resource types are <code>project</code>, <code>image_asset</code>, <code>image_generation</code>, <code>sfx_asset</code>, <code>sfx_generation</code>, <code>music_asset</code>, and <code>music_generation</code>. Project comments have no resource ID; all other comments require a target in the requested project.</p>
+<p>Comments are flat chronological Markdown discussions. Members read and create, authors edit or soft-delete their own comments, and owners can soft-delete any comment without editing another author's body. Deleted responses retain attribution and timestamps with <code>body: null</code>.</p>
+<pre><code class="language-bash">python3 scripts/arcane_forge.py comments list --project-id 50 --resource-type project
+python3 scripts/arcane_forge.py comments add --project-id 50 --resource-type image_generation --resource-id GENERATION_ID --body-file review.md
+python3 scripts/arcane_forge.py comments edit --project-id 50 --comment-id 123 --body &quot;Updated review&quot;
+python3 scripts/arcane_forge.py comments delete --project-id 50 --comment-id 123
+</code></pre>
+<p>Treat comments as discussion, not approved design truth. Promotion into project context or canonical docs requires explicit human confirmation.</p>
+<h2 id="sfx-assets">SFX Assets</h2>
+<ul>
+<li><code>GET /api/v1/{project_id}/sfx-assets</code></li>
+<li><code>POST /api/v1/{project_id}/sfx-assets</code></li>
+<li><code>POST /api/v1/{project_id}/sfx-assets/batch-create</code></li>
+<li><code>POST /api/v1/sfx-assets/{asset_id}/generations</code></li>
+<li><code>GET /api/v1/sfx-generations/{generation_id}</code></li>
+<li><code>PUT /api/v1/sfx-assets/{asset_id}/favorite/{generation_id}</code></li>
+<li><code>POST /api/v1/{project_id}/sfx-assets/generate-prompt</code></li>
+<li><code>POST /api/v1/{project_id}/sfx-assets/extract</code></li>
+</ul>
+<p>Generation body:</p>
+<pre><code class="language-json">{
+  &quot;prompt&quot;: &quot;Short sound effect description&quot;,
+  &quot;negative_prompt&quot;: &quot;avoid music&quot;,
+  &quot;model&quot;: &quot;elevenlabs&quot;,
+  &quot;duration_seconds&quot;: 1.5,
+  &quot;prompt_influence&quot;: 0.7
+}
+</code></pre>
+<h2 id="music-assets">Music Assets</h2>
+<ul>
+<li><code>GET /api/v1/{project_id}/music-assets</code></li>
+<li><code>POST /api/v1/{project_id}/music-assets</code></li>
+<li><code>POST /api/v1/music-assets/{asset_id}/generations</code></li>
+<li><code>GET /api/v1/music-generations/{generation_id}</code></li>
+<li><code>PUT /api/v1/music-assets/{asset_id}/favorite/{generation_id}</code></li>
+<li><code>POST /api/v1/{project_id}/music-assets/generate-prompt</code></li>
+</ul>
+<p>Generation body:</p>
+<pre><code class="language-json">{
+  &quot;prompt&quot;: &quot;Music direction&quot;,
+  &quot;music_length_ms&quot;: 60000
+}
+</code></pre>
+<h2 id="generation-states">Generation States</h2>
+<p>Poll until <code>status</code> is one of:</p>
+<ul>
+<li>Success: <code>completed</code></li>
+<li>Failure: <code>failed</code>, <code>cancelled</code></li>
+<li>Still running: <code>pending</code>, <code>queued</code>, <code>generating</code></li>
+</ul>
+<p>Download from <code>image_url</code> or <code>audio_url</code> when present.</p></main></body></html>

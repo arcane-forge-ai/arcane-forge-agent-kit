@@ -1,0 +1,2 @@
+-r ../skills/arcane-forge-game-agent/scripts/video-requirements.txt
+pytest>=8,<10

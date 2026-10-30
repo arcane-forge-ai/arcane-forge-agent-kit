@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: http: file:; media-src https: http: file:"><title>Arcane Forge Agent Kit</title><style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#e8edff}
+body{margin:0;line-height:1.65}main{max-width:1000px;margin:32px auto;padding:32px;background:#131c30;border:1px solid #2b3954;border-radius:16px}
+h1,h2,h3{line-height:1.25}h2{margin-top:2em;border-top:1px solid #2b3954;padding-top:1em}a{color:#94c7ff}
+pre{overflow:auto;padding:16px;background:#090e1b;border-radius:8px}code{background:#090e1b;color:#bbd6f8;padding:.1em .3em}pre code{padding:0}p,li{overflow-wrap:anywhere}
+table{display:block;overflow:auto;border-collapse:collapse}th,td{border:1px solid #354561;padding:10px;text-align:left}th{background:#1b2b44}
+img,video{max-width:100%}blockquote{border-left:3px solid #70aaf0;margin-left:0;padding-left:18px;color:#bdcce4}
+@media(max-width:700px){main{margin:0;padding:20px;border-radius:0}}
+</style></head><body><main><h1 id="arcane-forge-agent-kit">Arcane Forge Agent Kit</h1>
+<p>Give your coding agent a game-specific workflow for research, design, implementation, assets, and playtesting. Keep using your existing agent and game workspace; the skill adds Arcane Forge guidance and service helpers.</p>
+<p>This README is the canonical setup guide. For a local browser view, open <a href="README.html">README.html</a>.</p>
+<h2 id="what-the-skill-adds">What the skill adds</h2>
+<ul>
+<li>Research and gameplay-video analysis, with source evidence separated from inference and new design ideas.</li>
+<li>Human-led design, or an explicitly delegated design/build/test loop through a playable result ready for human review.</li>
+<li>Local design memory, build plans, asset manifests, and conflict-aware document/context sync with Arcane Forge.</li>
+<li>Helpers for image generation/import, SFX, music, and resource comments, plus a browser-playtest template with screenshots, recording, and review reports.</li>
+</ul>
+<p>The agent operates the helpers. You provide ideas, clips, preferences, and a destination in conversation. Installing the skill does not connect accounts or grant permission to generate assets, publish a game, or overwrite remote work.</p>
+<h2 id="ask-your-agent-to-install-it">Ask your agent to install it</h2>
+<p>Copy this prompt into your existing coding agent:</p>
+<pre><code class="language-text">Install the Arcane Forge game-agent skill from
+https://github.com/arcane-forge-ai/arcane-forge-agent-kit
+
+Read the repository README and review the skill first. Install the complete
+skills/arcane-forge-game-agent directory, including scripts, references, and
+assets, using your agent's documented skill mechanism. Preserve any existing
+installation before replacing it. Do not install only SKILL.md.
+
+Verify that the skill is discoverable, its bundled helpers run, and its
+supporting files are present. Use an isolated environment for optional
+dependencies. Ask which game workspace to configure if none is selected.
+Check local configuration without printing credentials. If service access
+is missing, explain what is needed and offer a private local credential file
+for me to fill in an editor; never ask me to paste secrets into chat.
+
+Do not run paid generation/video calls, create remote projects, change remote
+documents, or publish anything during setup. Report the installation path,
+checks performed, missing prerequisites, and what has not been verified live.
+</code></pre>
+<h2 id="install-the-whole-directory">Install the whole directory</h2>
+<p>The installable unit is <a href="skills/arcane-forge-game-agent/">skills/arcane-forge-game-agent</a>: <code>SKILL.md</code>, <code>scripts/</code>, <code>references/</code>, and <code>assets/</code>. It is self-contained; root-level <code>scripts/arcane_forge.py</code> and <code>references/</code> are maintained mirrors for checkout users.</p>
+<table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>Native installation guidance</th>
+<th>Verification in this kit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Codex</td>
+<td><a href="https://learn.chatgpt.com/docs/build-skills">Official skills and skill-installer docs</a>. Ask <code>$skill-installer</code> to install the directory from this repository, or use the Makefile below.</td>
+<td>Reference setup path; isolated local installation and offline helpers are tested.</td>
+</tr>
+<tr>
+<td>Claude Code</td>
+<td><a href="https://code.claude.com/docs/en/skills">Official skills docs</a>. Use its documented folder-based skill installation.</td>
+<td>Packaged for agent-assisted setup; a full Claude Code workflow has not been verified.</td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td><a href="https://opencode.ai/docs/skills/">Official skills docs</a>. Use its documented folder-based skill installation.</td>
+<td>Packaged for agent-assisted setup; a full OpenCode workflow has not been verified.</td>
+</tr>
+</tbody>
+</table>
+<p>For a local Codex installation, from this checkout:</p>
+<pre><code class="language-bash">make install-skill
+# Optional: choose a project or host-specific skills directory.
+make install-skill SKILLS_DIR=/path/to/.agents/skills
+</code></pre>
+<p>The default is <code>~/.agents/skills</code>, following current Codex documentation. For an older installation, select its actual directory with <code>SKILLS_DIR</code>; an explicit <code>CODEX_HOME</code> override retains the kit's previous <code>$CODEX_HOME/skills</code> behavior. Installation refuses to merge into an existing skill. <code>make reinstall-skill</code> backs it up outside the scanned skills directory before replacing it. Caches, credentials, dependencies, and test artifacts are excluded.</p>
+<p>Check discovery in your agent after installation. Codex detects skill changes automatically; if it does not appear, start a new session or restart when convenient. Installation success and a verified game-building workflow are separate checks. These are local skill-folder instructions; this repository does not provide a marketplace plugin or universal one-click installer.</p>
+<h2 id="connect-only-the-services-you-need">Connect only the services you need</h2>
+<p>Local design and planning need no service credentials. The core Arcane Forge CLI uses Python 3.12+ and the standard library.</p>
+<p>For Arcane Forge projects, sync, or assets, you need an account, an accessible service endpoint, and permission for the selected project. The helper defaults to <code>https://arcane-forge-service.dev.arcaneforge.ai/</code>; override <code>ARCANE_FORGE_API_BASE_URL</code> for another configured deployment. Get the matching <code>SUPABASE_URL</code> and public <code>SUPABASE_ANON_KEY</code> from your deployment operator, then let the agent help with login. Existing bearer-token configuration is also supported. Never use a service-role key. See the <a href="references/backend-api.html">authentication/API reference</a>.</p>
+<p>The agent can initialize ignored workspace configuration under <code>.arcane-forge/</code>. Login tokens are stored in <code>.arcane-forge/auth.json</code>; use a password prompt or stdin instead of saving a plaintext password. <code>auth status</code> checks local token state; it does not prove live access. <code>config status</code> reports optional Doubao configuration and local AF credential presence. Missing Doubao setup does not block work that needs no video analysis.</p>
+<p>Gameplay-video analysis additionally needs an Ark/Doubao key with access to the configured Seed Pro model, <code>ffmpeg</code>/<code>ffprobe</code>, and an isolated Python environment with <code>scripts/video-requirements.txt</code>. Browser playtesting needs Node.js, Playwright, and a compatible browser in the copied harness. The agent should check these only when needed. See <a href="references/research-and-video.html">research/video setup</a> and <a href="references/automated-game-testing.html">browser testing</a>.</p>
+<p>Generation and live video analysis may consume provider usage or service quota. Configuration checks are local; live entitlement, deployed endpoint support, and a fresh account's complete workflow must be verified separately. No paid calls are part of the release checks.</p>
+<h2 id="try-it">Try it</h2>
+<ul>
+<li>“Help me design a game in this workspace. Start by discussing the core loop.”</li>
+<li>“Analyze this gameplay clip and suggest original variations. Stop before building.”</li>
+<li>“Choose an original direction within this brief, then design, build, and playtest it in this folder. Hand it back for my playtest.”</li>
+</ul>
+<p>For contributors: install <code>tests/requirements.txt</code> in an isolated environment, run <code>python -m pytest tests --basetemp test_result/&lt;local-timestamp&gt;_checks/tmp</code>, and keep reports in that same run directory. Render Markdown companions with <code>skills/arcane-forge-game-agent/scripts/render_docs.py</code>. Keep the root CLI/references byte-identical to their bundled copies. Test artifacts, local environments, credentials, and recovery archives stay out of Git.</p></main></body></html>
